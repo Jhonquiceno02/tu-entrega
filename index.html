@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tu Entrega Colombia | Pedidos Pereira</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root { --naranja: #FF8C00; --morado: #6A1B9A; }
+        body { font-family: 'Poppins', sans-serif; background: #f4f7f6; }
+        .hero { background: var(--morado); color: white; padding: 20px 0; border-bottom: 4px solid var(--naranja); text-center: center; }
+        .card-entrega { border: none; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        .btn-principal { background: var(--morado); color: white; border: none; padding: 12px; border-radius: 10px; font-weight: bold; width: 100%; }
+        .btn-principal:hover { background: #4a148c; color: white; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-light bg-white shadow-sm">
+        <div class="container justify-content-center">
+            <a class="navbar-brand fw-bold" href="#" style="color: var(--morado);">
+                <span style="color: var(--naranja);">Tu</span> Entrega Colombia
+            </a>
+        </div>
+    </nav>
+
+    <section class="hero text-center">
+        <div class="container"><h4>Realiza tu Solicitud 🚀</h4></div>
+    </section>
+
+    <div class="container mt-4">
+        <div class="row justify-content-center">
+            <div class="col-md-6 mb-4">
+                <div class="card card-entrega p-4">
+                    
+                    <div class="mb-3">
+                        <label class="small fw-bold">Tipo de Servicio</label>
+                        <select id="tipoServicio" class="form-select">
+                            <option value="domicilio">Domicilio Estándar (Desde $5.000)</option>
+                            <option value="favor">Hacer un Favor (Desde $10.000)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold">Punto de Recogida (Dirección)</label>
+                        <input type="text" id="origen" class="form-control" placeholder="Ej: Calle 20 # 7-15">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold">Punto de Entrega (Dirección)</label>
+                        <input type="text" id="destino" class="form-control" placeholder="Ej: Carrera 15 # 10-20">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold">Barrio / Conjunto / Apto</label>
+                        <input type="text" id="barrioDestino" class="form-control" placeholder="Ej: Barrio Cuba - Edificio El Sol Apto 302">
+                    </div>
+
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="small fw-bold">Quién recibe</label>
+                            <input type="text" id="nombreRecibe" class="form-control" placeholder="Nombre">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="small fw-bold">Teléfono</label>
+                            <input type="tel" id="telRecibe" class="form-control" placeholder="Celular">
+                        </div>
+                    </div>
+
+                    <div id="contenedorPrecio" class="mb-3 p-3 bg-light rounded text-center" style="display:none;">
+                        <p class="text-muted small mb-0">Valor estimado del envío:</p>
+                        <h2 id="precioDisplay" class="fw-bold mb-0" style="color: var(--morado);">$ 0</h2>
+                    </div>
+
+                    <button id="btnCalcular" class="btn btn-outline-primary fw-bold mb-2 w-100">1. CALCULAR PRECIO</button>
+                    <button id="btnEnviar" class="btn btn-principal shadow" style="display:none; background-color: #28a745;">2. CONFIRMAR PEDIDO ✅</button>
+                    
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card card-entrega p-4 text-center">
+                    <h6 class="fw-bold">Rastrea tu pedido</h6>
+                    <input type="tel" id="buscarTel" class="form-control mb-2" placeholder="Tu celular">
+                    <button id="btnConsultar" class="btn btn-warning w-100 fw-bold">Consultar Estado</button>
+                    <div id="resultadoSeguimiento" class="mt-3 p-2 border rounded" style="display:none;">
+                        <span id="statusTxt" class="badge bg-info text-dark"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB8nu-ADsFNYhEE9KnCo5_stswueOCHx9U",
+            authDomain: "tuentrega-858ee.firebaseapp.com",
+            projectId: "tuentrega-858ee",
+            databaseURL: "https://tuentrega-858ee-default-rtdb.firebaseio.com",
+            appId: "1:298066244607:web:70de2c8fda01a435076dca"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        let precioFinal = 0;
+
+        // BOTÓN CALCULAR (MANUAL)
+        document.getElementById('btnCalcular').addEventListener('click', function() {
+            const ori = document.getElementById('origen').value;
+            const dest = document.getElementById('destino').value;
+            const tipo = document.getElementById('tipoServicio').value;
+
+            if(ori.length < 5 || dest.length < 5) {
+                return Swal.fire('Dirección incompleta', 'Por favor escribe las direcciones de origen y destino', 'warning');
+            }
+
+            // Lógica manual: Favor 10k, Domicilio 5k
+            precioFinal = (tipo === "favor") ? 10000 : 5000;
+
+            document.getElementById('precioDisplay').innerText = `$ ${precioFinal.toLocaleString()}`;
+            document.getElementById('contenedorPrecio').style.display = "block";
+            this.style.display = "none";
+            document.getElementById('btnEnviar').style.display = "block";
+        });
+
+        // BOTÓN ENVIAR
+        document.getElementById('btnEnviar').addEventListener('click', function() {
+            const bar = document.getElementById('barrioDestino').value;
+            const tel = document.getElementById('telRecibe').value;
+            const nom = document.getElementById('nombreRecibe').value;
+
+            if(!bar || !tel || !nom) return Swal.fire('Faltan datos', 'Completa el barrio, nombre y teléfono', 'warning');
+
+            const pedido = {
+                origen: document.getElementById('origen').value,
+                destino: document.getElementById('destino').value,
+                barrio: bar,
+                cliente: nom,
+                telefono: tel,
+                tipo: document.getElementById('tipoServicio').value,
+                precio: precioFinal,
+                estado: "Pendiente",
+                hora: new Date().toLocaleTimeString()
+            };
+
+            db.ref('pedidos').push(pedido).then(() => {
+                Swal.fire('¡Recibido!', 'Tu pedido está en sistema', 'success').then(() => location.reload());
+            });
+        });
+
+        // CONSULTAR
+        document.getElementById('btnConsultar').addEventListener('click', function() {
+            const tel = document.getElementById('buscarTel').value;
+            db.ref('pedidos').orderByChild('telefono').equalTo(tel).limitToLast(1).once('value', s => {
+                if(s.exists()){
+                    const p = Object.values(s.val())[0];
+                    document.getElementById('resultadoSeguimiento').style.display = "block";
+                    document.getElementById('statusTxt').innerText = "Estado: " + p.estado;
+                } else { Swal.fire('No hay pedidos', 'No encontramos solicitudes con ese número', 'info'); }
+            });
+        });
+    </script>
+</body>
+</html>

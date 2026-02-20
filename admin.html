@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin | Tu Entrega Colombia</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #121212; color: white; padding: 20px; font-family: sans-serif; }
+        .card-pedido { background: #1e1e1e; border-radius: 12px; padding: 15px; margin-bottom: 15px; border-left: 5px solid #FF8C00; }
+        .card-historial { border-left-color: #28a745; opacity: 0.7; }
+        .nav-tabs .nav-link { color: #888; border: none; }
+        .nav-tabs .nav-link.active { background: #FF8C00; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="d-flex justify-content-between mb-4">
+            <h3>📥 Central de Pedidos</h3>
+            <h5 id="reloj" class="text-warning"></h5>
+        </div>
+
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#act">En Curso 🔔</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hist">Historial ✅</button></li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="act"><div id="listaActivos"></div></div>
+            <div class="tab-pane fade" id="hist"><div id="listaHistorial"></div></div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB8nu-ADsFNYhEE9KnCo5_stswueOCHx9U",
+            authDomain: "tuentrega-858ee.firebaseapp.com",
+            projectId: "tuentrega-858ee",
+            databaseURL: "https://tuentrega-858ee-default-rtdb.firebaseio.com",
+            appId: "1:298066244607:web:70de2c8fda01a435076dca"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const sonido = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+        let listo = false;
+
+        setInterval(() => { document.getElementById('reloj').innerText = new Date().toLocaleTimeString(); }, 1000);
+
+        db.ref('pedidos').on('value', snap => {
+            const listAct = document.getElementById('listaActivos');
+            const listHist = document.getElementById('listaHistorial');
+            listAct.innerHTML = ""; listHist.innerHTML = "";
+
+            snap.forEach(child => {
+                const p = child.val(); const id = child.key;
+                const html = `
+                    <div class="card-pedido ${p.estado === 'Entregado' ? 'card-historial' : ''}">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h6>${p.cliente} <span class="text-muted small">#${id.slice(-4)}</span></h6>
+                            <span class="badge ${p.estado === 'Pendiente' ? 'bg-warning text-dark' : 'bg-success'}">${p.estado}</span>
+                        </div>
+                        <p class="small mb-1">📍 <b>Recoger:</b> ${p.origen}</p>
+                        <p class="small mb-1">🏁 <b>Entregar:</b> ${p.destino}</p>
+                        <p class="small mb-1 text-info">🏘️ <b>Barrio/Detalle:</b> ${p.barrio}</p>
+                        <p class="small mb-2 text-warning">💰 <b>Cobrar: $${p.precio}</b> | 📞 ${p.telefono}</p>
+                        <div class="d-flex gap-2">
+                            ${p.estado !== 'Entregado' ? `
+                                <button onclick="db.ref('pedidos/${id}').update({estado:'En Camino'})" class="btn btn-sm btn-info">🚚 Despachar</button>
+                                <button onclick="db.ref('pedidos/${id}').update({estado:'Entregado'})" class="btn btn-sm btn-success">✅ Entregado</button>
+                            ` : `<button onclick="confirm('¿Eliminar?') && db.ref('pedidos/${id}').remove()" class="btn btn-sm btn-outline-danger">Borrar</button>`}
+                        </div>
+                    </div>`;
+                if(p.estado === 'Entregado') listHist.innerHTML += html; else listAct.innerHTML += html;
+            });
+        });
+
+        db.ref('pedidos').on('child_added', () => { if(listo) sonido.play(); });
+        setTimeout(() => listo = true, 2000);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
